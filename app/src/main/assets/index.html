@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Rangu Paint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tammudu+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, simple, a phone-first drawing toy
+   IDEA: a classic desktop paint program as a tidy toolbox
+   PICTURE: the white canvas itself, as large as the screen allows
+   COLOUR and TYPE: steel-blue window chrome, white canvas, tomato accent; Baloo Tammudu 2
+   LAYOUT: top bar, scrolling tool strip, options + palette, canvas fills the rest */
+:root{color-scheme:light dark;--bg:light-dark(#dfe7f1,#141a22);--bar:light-dark(#f7f9fc,#1e2631);--ink:light-dark(#1b2430,#e8eef6);--mute:light-dark(#5b6878,#9aa8b8);--line:light-dark(#c6d1de,#2f3a48);--acc:#e8502f;--sel:light-dark(#d6e6fb,#22406a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Baloo Tammudu 2",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:1px solid transparent;border-radius:10px;min-width:44px;min-height:44px;display:inline-grid;place-items:center;cursor:pointer;padding:0 8px}
+button:hover{background:var(--sel)}button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button[aria-pressed=true]{background:var(--sel);border-color:light-dark(#7aa6dd,#4a78b0)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--bar);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:19px;margin-right:auto;white-space:nowrap}
+.logo b{width:26px;height:26px;border-radius:7px;background:conic-gradient(#e8502f,#f6c343,#3fb37f,#3a7bd5,#9b59b6,#e8502f)}
+.hb{display:flex;gap:2px}
+</style>
+<header>
+  <div class="logo"><b></b>Rangu Paint</div>
+  <div class="hb">
+    <button id="undo" title="Undo" aria-label="Undo"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button id="redo" title="Redo" aria-label="Redo"><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button id="open" title="Open image" aria-label="Open image"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></button>
+    <button id="clear" title="New / clear" aria-label="Clear canvas"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></button>
+    <button id="save" title="Save" aria-label="Save"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+</header>
+
+<style>
+.tools{display:flex;gap:2px;padding:4px 6px;background:var(--bar);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tools button{flex:none;flex-direction:column;font-size:11px;min-width:54px;padding:4px 6px;gap:0;color:var(--ink)}
+.tools button span{color:var(--mute);line-height:1.1}
+.opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:6px 10px;background:var(--bar);border-bottom:1px solid var(--line)}
+.opts label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+input[type=range]{width:110px;accent-color:var(--acc)}
+#txt{width:130px;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.cur{display:flex;align-items:center;gap:6px}
+.sw2{position:relative;width:44px;height:44px}
+.sw2 i{position:absolute;width:28px;height:28px;border-radius:6px;border:2px solid var(--bar);box-shadow:0 0 0 1px var(--line)}
+#c1{left:0;top:0;z-index:2}#c2{right:0;bottom:0}
+.pal{display:grid;grid-template-columns:repeat(10,26px);gap:4px}
+.pal button{min-width:26px;min-height:26px;width:26px;height:26px;padding:0;border-radius:6px;border:1px solid rgba(0,0,0,.25)}
+.pick{position:relative;width:34px;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+.pick input{position:absolute;inset:-6px;opacity:0;width:50px;height:50px;cursor:pointer}
+@media(max-width:600px){.pal{grid-template-columns:repeat(10,minmax(0,1fr));width:100%}.pal button{width:auto;min-width:0}}
+</style>
+<nav class="tools" id="tools" aria-label="Tools"></nav>
+<div class="opts">
+  <div class="cur" title="Left: main colour. Right: second colour (eraser / shape fill)">
+    <div class="sw2"><i id="c1"></i><i id="c2"></i></div>
+    <button id="swap" title="Swap colours" aria-label="Swap colours" style="min-width:36px"><svg class="i" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+    <label class="pick" title="Custom colour"><input type="color" id="custom" value="#e8502f" aria-label="Custom colour"></label>
+  </div>
+  <label>Size <input type="range" id="size" min="1" max="60" value="4"> <b id="sizev" style="color:var(--ink);width:22px">4</b></label>
+  <label id="fillopt"><input type="checkbox" id="filled"> Fill shape</label>
+  <label id="txtopt" hidden>Text <input id="txt" value="Hello!" maxlength="80"></label>
+  <div class="pal" id="pal"></div>
+</div>
+
+<style>
+main{flex:1;overflow:auto;padding:12px;display:grid;place-items:center;background:var(--bg);touch-action:none}
+.wrap{position:relative;box-shadow:0 2px 0 rgba(0,0,0,.08),0 10px 30px rgba(20,40,70,.18);background:#fff;line-height:0}
+canvas{display:block;touch-action:none;max-width:100%;cursor:crosshair}
+#prev{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+footer{display:flex;gap:16px;padding:3px 10px;font-size:12px;color:var(--mute);background:var(--bar);border-top:1px solid var(--line);white-space:nowrap;overflow:hidden}
+</style>
+<main id="main"><div class="wrap" id="wrap"><canvas id="cv" aria-label="Drawing canvas"></canvas><canvas id="prev"></canvas></div></main>
+<footer><span id="pos">—</span><span id="dim"></span><span id="hint">Tap a colour for main colour · long-press for second colour</span></footer>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,15,25,.72);display:none;place-items:center;padding:16px;z-index:9}
+.ov.on{display:grid}
+.card{background:var(--bar);border-radius:14px;padding:16px;max-width:560px;width:100%;line-height:1.45;-webkit-user-select:text;user-select:text}
+.card img{width:100%;border-radius:8px;border:1px solid var(--line);background:#fff;-webkit-touch-callout:default;user-select:auto}
+.card h2{margin:0 0 4px;font-size:20px}
+.card p{margin:4px 0 12px;color:var(--mute);font-size:14px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);padding:0 16px;font-weight:700}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+</style>
+<div class="ov" id="saveov" role="dialog" aria-modal="true" aria-labelledby="sh">
+  <div class="card">
+    <h2 id="sh">మీ బొమ్మ రెడీ</h2>
+    <p>Phone లో: బొమ్మ మీద long-press చేసి “Download image / Save image” నొక్కండి. Computer లో: right-click చేసి “Save image as…”.</p>
+    <img id="out" alt="Your drawing">
+    <div class="row"><span id="dlmsg" style="margin-right:auto;font-size:13px;color:var(--mute);align-self:center"></span><button class="btn" id="dl" hidden>Download PNG</button><button class="btn pri" id="closeov">Close</button></div>
+  </div>
+</div>
+<div class="ov" id="clrov" role="dialog" aria-modal="true" aria-labelledby="ch">
+  <div class="card">
+    <h2 id="ch">కొత్త బొమ్మ మొదలుపెట్టాలా?</h2>
+    <p>Canvas మొత్తం తెల్లగా అవుతుంది. పొరపాటున చేస్తే Undo నొక్కొచ్చు.</p>
+    <div class="row"><button class="btn" id="clrno">Cancel</button><button class="btn pri" id="clryes">Clear</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true}),pv=$('prev'),pc=pv.getContext('2d');
+const ic=d=>`<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+const TOOLS=[
+ ['pencil','Pencil',ic('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="m14 7 3 3"/>')],
+ ['brush','Brush',ic('<path d="M18 3 9 12l3 3 9-9z"/><path d="M9 12c-3 0-5 2-5 5 0 1-1 3-2 3 3 1 8 0 10-5z"/>')],
+ ['spray','Spray',ic('<rect x="9" y="9" width="8" height="12" rx="2"/><path d="M11 9V6h4v3M15 4h1M5 4h.01M3 7h.01M6 8h.01M4 11h.01"/>')],
+ ['eraser','Eraser',ic('<path d="m7 21-4-4 10-10 7 7-7 7z"/><path d="M8 11l6 6M7 21h13"/>')],
+ ['fill','Fill',ic('<path d="m11 3 8 8-7 7-8-8z"/><path d="M4 10h14M20 15s2 2.5 2 4a2 2 0 0 1-4 0c0-1.5 2-4 2-4z"/>')],
+ ['picker','Pick',ic('<path d="m14 4 6 6-2 2-6-6z"/><path d="M13 7 4 16v4h4l9-9"/>')],
+ ['line','Line',ic('<path d="M4 20 20 4"/>')],
+ ['rect','Rectangle',ic('<rect x="4" y="6" width="16" height="12" rx="1"/>')],
+ ['ellipse','Oval',ic('<ellipse cx="12" cy="12" rx="9" ry="6.5"/>')],
+ ['text','Text',ic('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>')]
+];
+const PAL=['#000000','#7f7f7f','#880015','#ed1c24','#ff7f27','#fff200','#22b14c','#00a2e8','#3f48cc','#a349a4','#ffffff','#c3c3c3','#b97a57','#ffaec9','#ffc90e','#efe4b0','#b5e61d','#99d9ea','#7092be','#c8bfe7'];
+let tool='pencil',c1='#000000',c2='#ffffff',size=4,drawing=false,sx=0,sy=0,lx=0,ly=0,snap=null,sprayT=null,activeCol=null;
+const undo=[],redo=[];
+
+$('tools').innerHTML=TOOLS.map(([k,n,s])=>`<button data-t="${k}" aria-pressed="${k===tool}" title="${n}">${s}<span>${n}</span></button>`).join('');
+$('pal').innerHTML=PAL.map(c=>`<button data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');
+
+function setTool(t){tool=t;for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.t===t);
+ $('fillopt').hidden=!['rect','ellipse'].includes(t);$('txtopt').hidden=t!=='text';
+ cv.style.cursor=t==='text'?'text':'crosshair';}
+function paintSw(){$('c1').style.background=c1;$('c2').style.background=c2;$('custom').value=c1;}
+
+function fitSize(){
+ const m=$('main'),w=Math.max(280,Math.floor(m.clientWidth-24)),h=Math.max(260,Math.floor(m.clientHeight-24));
+ return [Math.min(w,1600),Math.min(h,1200)];
+}
+function resize(w,h,keep){
+ const old=keep?ctx.getImageData(0,0,cv.width,cv.height):null;
+ cv.width=pv.width=w;cv.height=pv.height=h;
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+ if(old)ctx.putImageData(old,0,0);
+ $('dim').textContent=w+' × '+h+' px';
+}
+function push(){undo.push(ctx.getImageData(0,0,cv.width,cv.height));if(undo.length>40)undo.shift();redo.length=0;btns();}
+function btns(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('undo').style.opacity=undo.length?1:.4;$('redo').style.opacity=redo.length?1:.4;}
+function restore(st,to){if(!st.length)return;const cur=ctx.getImageData(0,0,cv.width,cv.height);to.push(cur);const d=st.pop();
+ if(d.width!==cv.width||d.height!==cv.height){cv.width=pv.width=d.width;cv.height=pv.height=d.height;$('dim').textContent=d.width+' × '+d.height+' px';}
+ ctx.putImageData(d,0,0);btns();}
+
+function pt(e){const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*cv.width/r.width),Math.round((e.clientY-r.top)*cv.height/r.height)];}
+function hex2rgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255,255];}
+
+function stroke(x0,y0,x1,y1,col,w){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();}
+function spray(x,y,col){ctx.fillStyle=col;const r=size*3+4,n=Math.max(12,size*3);for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,d=Math.random()*r;ctx.fillRect(x+Math.cos(a)*d,y+Math.sin(a)*d,1,1);}}
+
+function shape(g,x0,y0,x1,y1,col,fillCol){
+ g.lineWidth=size;g.strokeStyle=col;g.lineCap=g.lineJoin='round';g.beginPath();
+ if(tool==='line'){g.moveTo(x0,y0);g.lineTo(x1,y1);}
+ else if(tool==='rect'){g.rect(Math.min(x0,x1),Math.min(y0,y1),Math.abs(x1-x0),Math.abs(y1-y0));}
+ else{g.ellipse((x0+x1)/2,(y0+y1)/2,Math.abs(x1-x0)/2,Math.abs(y1-y0)/2,0,0,Math.PI*2);}
+ if(tool!=='line'&&$('filled').checked){g.fillStyle=fillCol;g.fill();}
+ g.stroke();
+}
+
+function flood(x,y,col){
+ const W=cv.width,H=cv.height,img=ctx.getImageData(0,0,W,H),d=img.data,i0=(y*W+x)*4;
+ const t=[d[i0],d[i0+1],d[i0+2],d[i0+3]],f=hex2rgb(col),tol=32;
+ if(Math.abs(t[0]-f[0])+Math.abs(t[1]-f[1])+Math.abs(t[2]-f[2])<3)return false;
+ const same=i=>Math.abs(d[i]-t[0])<=tol&&Math.abs(d[i+1]-t[1])<=tol&&Math.abs(d[i+2]-t[2])<=tol&&Math.abs(d[i+3]-t[3])<=tol;
+ const seen=new Uint8Array(W*H),st=[x,y];
+ while(st.length){let py=st.pop(),px=st.pop(),p=py*W+px;
+  while(px>=0&&!seen[p]&&same(p*4)){px--;p--;}px++;p++;let up=false,dn=false;
+  while(px<W&&!seen[p]&&same(p*4)){const k=p*4;d[k]=f[0];d[k+1]=f[1];d[k+2]=f[2];d[k+3]=255;seen[p]=1;
+   if(py>0){const q=p-W;if(!seen[q]&&same(q*4)){if(!up){st.push(px,py-1);up=true;}}else up=false;}
+   if(py<H-1){const q=p+W;if(!seen[q]&&same(q*4)){if(!dn){st.push(px,py+1);dn=true;}}else dn=false;}
+   px++;p++;}}
+ ctx.putImageData(img,0,0);return true;
+}
+
+cv.addEventListener('pointerdown',e=>{
+ e.preventDefault();cv.setPointerCapture(e.pointerId);
+ const [x,y]=pt(e);const alt=e.button===2;const col=alt?c2:c1,col2=alt?c1:c2;activeCol=[col,col2];
+ if(tool==='picker'){const p=ctx.getImageData(x,y,1,1).data;const h='#'+[p[0],p[1],p[2]].map(v=>v.toString(16).padStart(2,'0')).join('');if(alt)c2=h;else c1=h;paintSw();setTool('pencil');return;}
+ if(tool==='fill'){push();if(!flood(x,y,col)){undo.pop();btns();}return;}
+ if(tool==='text'){const s=$('txt').value.trim();if(!s)return;push();ctx.fillStyle=col;ctx.textBaseline='top';ctx.font=`700 ${Math.max(12,size*4)}px "Baloo Tammudu 2",system-ui,sans-serif`;ctx.fillText(s,x,y);return;}
+ push();drawing=true;sx=lx=x;sy=ly=y;
+ if(tool==='pencil'||tool==='brush'||tool==='eraser'){const w=tool==='pencil'?Math.max(1,Math.round(size/2)):tool==='eraser'?size*2+4:size;stroke(x,y,x+.01,y,tool==='eraser'?col2:col,w);}
+ if(tool==='spray'){spray(x,y,col);sprayT=setInterval(()=>spray(lx,ly,col),30);}
+});
+cv.addEventListener('pointermove',e=>{
+ const [x,y]=pt(e);$('pos').textContent=x+', '+y+' px';
+ if(!drawing)return;const [col,col2]=activeCol;
+ const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+ for(const ev of evs){const [cx,cy]=pt(ev);
+  if(tool==='pencil')stroke(lx,ly,cx,cy,col,Math.max(1,Math.round(size/2)));
+  else if(tool==='brush')stroke(lx,ly,cx,cy,col,size);
+  else if(tool==='eraser')stroke(lx,ly,cx,cy,col2,size*2+4);
+  lx=cx;ly=cy;}
+ if(['line','rect','ellipse'].includes(tool)){pc.clearRect(0,0,pv.width,pv.height);shape(pc,sx,sy,x,y,col,col2);}
+});
+function end(e){if(!drawing)return;drawing=false;clearInterval(sprayT);
+ if(['line','rect','ellipse'].includes(tool)){const [x,y]=pt(e);pc.clearRect(0,0,pv.width,pv.height);shape(ctx,sx,sy,x,y,activeCol[0],activeCol[1]);}}
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('pointerleave',()=>{$('pos').textContent='—'});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t);});
+let lp=null,lpFired=false;
+$('pal').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;lpFired=false;lp=setTimeout(()=>{lpFired=true;c2=b.dataset.c;paintSw();},450);});
+$('pal').addEventListener('pointerup',()=>clearTimeout(lp));$('pal').addEventListener('pointerleave',()=>clearTimeout(lp));
+$('pal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||lpFired)return;c1=b.dataset.c;paintSw();});
+$('pal').addEventListener('contextmenu',e=>{e.preventDefault();const b=e.target.closest('button');if(b){c2=b.dataset.c;paintSw();}});
+$('custom').addEventListener('input',e=>{c1=e.target.value;paintSw();});
+$('swap').addEventListener('click',()=>{[c1,c2]=[c2,c1];paintSw();});
+$('size').addEventListener('input',e=>{size=+e.target.value;$('sizev').textContent=size;});
+
+$('undo').addEventListener('click',()=>restore(undo,redo));
+$('redo').addEventListener('click',()=>restore(redo,undo));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();restore(e.shiftKey?redo:undo,e.shiftKey?undo:redo);}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();restore(redo,undo);}
+ else if(e.key==='Escape'){$('saveov').classList.remove('on');$('clrov').classList.remove('on');}});
+
+$('clear').addEventListener('click',()=>$('clrov').classList.add('on'));
+$('clrno').addEventListener('click',()=>$('clrov').classList.remove('on'));
+$('clryes').addEventListener('click',()=>{push();const [w,h]=fitSize();resize(w,h,false);$('clrov').classList.remove('on');});
+
+$('open').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{push();const s=Math.min(1,1600/im.width,1200/im.height),w=Math.round(im.width*s),h=Math.round(im.height*s);resize(w,h,false);ctx.drawImage(im,0,0,w,h);URL.revokeObjectURL(url);};
+ im.src=url;e.target.value='';});
+
+$('save').addEventListener('click',()=>{$('out').src=cv.toDataURL('image/png');$('dlmsg').textContent='';$('saveov').classList.add('on');});
+let dls=null;
+try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{dls=d;if(d)$('dl').hidden=false;}).catch(()=>{});}catch(_){}
+const AP=window.AndroidPaint;if(AP)$('dl').hidden=false;
+$('dl').addEventListener('click',async()=>{
+ if(AP){const r=AP.savePng(cv.toDataURL('image/png'));$('dlmsg').textContent=r==='ok'?'Gallery లో Pictures/RanguPaint లో save అయింది ✓':r;return;}
+ if(!dls)return;
+ const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const name='rangu-paint-'+Date.now()+'.png';
+ try{await dls.save({filename:name,data:blob});$('dlmsg').textContent='Saved ✓';}
+ catch(_){try{await dls.save({filename:name,data:new Uint8Array(await blob.arrayBuffer())});$('dlmsg').textContent='Saved ✓';}
+  catch(__){$('dlmsg').textContent='Download కాలేదు — బొమ్మను long-press చేసి save చేయండి.';}}});
+$('closeov').addEventListener('click',()=>$('saveov').classList.remove('on'));
+for(const o of document.querySelectorAll('.ov'))o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('on');});
+
+const [w0,h0]=fitSize();resize(w0,h0,false);
+// a small starter doodle so the canvas opens mid-use
+ctx.fillStyle='#99d9ea';ctx.fillRect(0,0,w0,Math.round(h0*.62));
+ctx.fillStyle='#b5e61d';ctx.fillRect(0,Math.round(h0*.62),w0,h0);
+ctx.fillStyle='#fff200';ctx.beginPath();ctx.arc(w0*.82,h0*.2,Math.min(w0,h0)*.09,0,7);ctx.fill();
+ctx.fillStyle='#b97a57';ctx.fillRect(w0*.2,h0*.38,w0*.22,h0*.28);
+ctx.fillStyle='#ed1c24';ctx.beginPath();ctx.moveTo(w0*.17,h0*.39);ctx.lineTo(w0*.31,h0*.22);ctx.lineTo(w0*.45,h0*.39);ctx.fill();
+ctx.fillStyle='#3f48cc';ctx.fillRect(w0*.28,h0*.52,w0*.06,h0*.14);
+paintSw();setTool('pencil');btns();
+}
+</script>
+</body>
+</html>
